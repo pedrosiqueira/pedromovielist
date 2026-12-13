@@ -35,3 +35,6 @@ sync-*.tsv
 # Rename plans & logs
 rename-*.tsv
 rename-movies.log
+
+#temp
+.~*
