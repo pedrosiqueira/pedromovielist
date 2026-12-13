@@ -169,7 +169,3 @@ No cliente OAuth Web do Google Cloud Console, cadastre as **URIs de redirecionam
    - Além de `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`, configure `ORIGIN`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TMDB_API_KEY` e _(opcional)_ `OMDB_API_KEY`.
 3. **Publicação**:
    - Pushes na branch `main` disparam deploy automático na Vercel (ou execute `vercel deploy --prod`).
-
-## #todo
-
-- ler os filmes que estão nos hds, e atualizar minha lista (mostrar antes o que vai atualizar)
