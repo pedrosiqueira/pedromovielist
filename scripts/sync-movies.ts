@@ -852,20 +852,15 @@ async function runPlan(args: ParsedCliArgs): Promise<void> {
 		}
 
 		diffRows.sort((a, b) => {
+			const spa = Number(a.status_proposto_id || 99);
+			const spb = Number(b.status_proposto_id || 99);
+			if (spa !== spb) return spa - spb;
+
 			const pa = TYPE_PRIORITY[a.tipo_diferenca];
 			const pb = TYPE_PRIORITY[b.tipo_diferenca];
 			if (pa !== pb) return pa - pb;
 
-			if (a.tipo_diferenca === 'STATUS_DIFERENTE') {
-				const sa = Number(a.status_atual_site_id || 99);
-				const sb = Number(b.status_atual_site_id || 99);
-				if (sa !== sb) return sa - sb;
-				const spa = Number(a.status_proposto_id || 99);
-				const spb = Number(b.status_proposto_id || 99);
-				if (spa !== spb) return spa - spb;
-			}
-
-			if (a.tipo_diferenca === 'SO_NO_SITE') {
+			if (a.tipo_diferenca === 'STATUS_DIFERENTE' || a.tipo_diferenca === 'SO_NO_SITE') {
 				const sa = Number(a.status_atual_site_id || 99);
 				const sb = Number(b.status_atual_site_id || 99);
 				if (sa !== sb) return sa - sb;
