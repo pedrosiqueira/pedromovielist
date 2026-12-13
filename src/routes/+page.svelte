@@ -1,277 +1,255 @@
-<script>
+<script lang="ts">
 	import { enhance } from '$app/forms';
-	import { onMount } from 'svelte';
-	import { convertCaseDiacritic } from '$lib/sharedFunctions.js';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import ConfirmDeleteModal from '#lib/components/ConfirmDeleteModal.svelte';
+	import FilterBar from '#lib/components/FilterBar.svelte';
+	import Header from '#lib/components/Header.svelte';
+	import MovieCard from '#lib/components/MovieCard.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import SearchModal from '#lib/components/SearchModal.svelte';
+	import ShortcutsModal from '#lib/components/ShortcutsModal.svelte';
+	import type { HomeRouteHref, UserMovieItem } from '#lib/types.ts';
+	import type { ActionData, PageData } from './$types';
 
-	let moviesString = '';
-	let counter = 0;
-	let moviesCandidates = [];
-	let busy = false;
-	let candidates = [];
-	let active = 0;
-	let loadingMoviesToast;
-	let searchMovieModal;
-	let current_sorted;
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	export let data;
-	// console.log('loaded');
+	let searchModalOpen = $state(false);
+	let shortcutsModalOpen = $state(false);
+	let movieToRemove = $state<{ id: number; title: string } | null>(null);
+	let searchInputEl = $state<HTMLInputElement | null>(null);
 
-	onMount(() => {
-		document.querySelectorAll('[class*="sortable-"]').forEach((sortable) => {
-			let content = sortable.innerHTML;
-			sortable.innerHTML = '↕' + content;
-			sortable.style.cursor = 'pointer';
-			sortable.addEventListener('click', (event) => {
-				sort(event);
-			});
-		});
+	function buildCurrentUrl(overrides: {
+		q?: string;
+		confirmRemove?: number | null;
+	}): HomeRouteHref {
+		const params = new SvelteURLSearchParams();
+		const q = overrides.q !== undefined ? overrides.q : data.filters.q;
+		if (q.trim()) params.set('q', q.trim());
+		if (data.filters.status !== null) params.set('status', String(data.filters.status));
+		if (data.filters.sort !== 'status') params.set('sort', data.filters.sort);
+		if (data.filters.sort !== 'status' || data.filters.dir !== 'asc') {
+			params.set('dir', data.filters.dir);
+		}
+		if (data.page > 1 && overrides.q === undefined) params.set('page', String(data.page));
+		if (overrides.confirmRemove) params.set('confirmRemove', String(overrides.confirmRemove));
+		const qs = params.toString();
+		return qs ? `/?${qs}` : '/';
+	}
 
-		function sort(event) {
-			if (current_sorted && current_sorted != event.currentTarget) {
-				current_sorted.innerHTML = '↕' + current_sorted.innerHTML.substring(1);
+	function isTypingTarget(target: EventTarget | null): boolean {
+		if (!(target instanceof HTMLElement)) return false;
+		const tag = target.tagName;
+		return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+	}
+
+	function handleWindowKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			if (movieToRemove) {
+				event.preventDefault();
+				movieToRemove = null;
+				return;
 			}
-			current_sorted = event.currentTarget;
-
-			const indexOfSortable = current_sorted.classList.value.indexOf('sortable-');
-			const sortableField = current_sorted.classList.value.slice(indexOfSortable + 9, current_sorted.classList.value.indexOf(' ', indexOfSortable));
-
-			if (current_sorted.innerHTML[0] == '↓') {
-				data.movies.sort((a, b) => {
-					if (sortableField == 'status') return a.status.id - b.status.id; // pra ordenar um campo que na verdade é um objeto, tive que apelar pro jeitinho, mas o ideal seria fazer algo como está na lista to-do.md
-					if (a[sortableField] < b[sortableField]) return -1;
-					if (a[sortableField] > b[sortableField]) return 1;
-					return 0;
-				});
-				current_sorted.innerHTML = '↑' + current_sorted.innerHTML.substring(1);
-			} else {
-				data.movies.sort((a, b) => {
-					if (sortableField == 'status') return b.status.id - a.status.id; // pra ordenar um campo que na verdade é um objeto, tive que apelar pro jeitinho, mas o ideal seria fazer algo como está na lista to-do.md
-					if (a[sortableField] > b[sortableField]) return -1;
-					if (a[sortableField] < b[sortableField]) return 1;
-					return 0;
-				});
-				current_sorted.innerHTML = '↓' + current_sorted.innerHTML.substring(1);
+			if (searchModalOpen) {
+				event.preventDefault();
+				searchModalOpen = false;
+				return;
 			}
-			data.movies = data.movies;
+			if (shortcutsModalOpen) {
+				event.preventDefault();
+				shortcutsModalOpen = false;
+				return;
+			}
+			if (data.filters.q.trim() || (searchInputEl && searchInputEl.value)) {
+				event.preventDefault();
+				if (searchInputEl) {
+					searchInputEl.value = '';
+				}
+				if (data.filters.q.trim()) {
+					void goto(resolve(buildCurrentUrl({ q: '' })));
+				}
+			}
+			return;
 		}
 
-		// console.log('mounted');
-		loadingMoviesToast = bootstrap.Toast.getOrCreateInstance(document.getElementById('loadingMoviesToast'));
-		searchMovieModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('searchMovieModal'));
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+			event.preventDefault();
+			if (!searchModalOpen && !shortcutsModalOpen && !movieToRemove) {
+				searchInputEl?.focus();
+				searchInputEl?.select();
+			}
+			return;
+		}
 
-		const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-		const tooltipList = [...tooltipTriggerList].map((tooltipTriggerEl) => new bootstrap.Tooltip(tooltipTriggerEl));
+		if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) {
+			return;
+		}
 
-		document.getElementById('searchMovieModal')?.addEventListener('hidden.bs.modal', (event) => {
-			busy = false;
-			searchMovie();
-		});
-	});
+		if (event.key === '?' && !searchModalOpen && !movieToRemove) {
+			event.preventDefault();
+			shortcutsModalOpen = !shortcutsModalOpen;
+			return;
+		}
 
-	async function searchMovies() {
-		loadingMoviesToast.show();
-		const moviesList = moviesString.trim().split('\n');
-		for (let movie of moviesList) {
-			const url = `https://www.imdb.com/find/?q=${encodeURIComponent(movie)}&ref_=nv_sr_sm`;
-			fetch(`/api/imdb/?url=${encodeURIComponent(url)}`)
-				.then((response) => response.json())
-				.then((candidates) => {
-					candidates = candidates.filter((obj) => obj.imageType == 'movie'); // quero apenas movies
-					candidates.forEach((obj1) => {
-						if (data.movies.some((obj2) => obj2.id === obj1.id)) {
-							// se já está adicionado, marque-o como tal
-							obj1.alreadyExists = true;
-						}
-					});
-					candidates.query = movie;
-					moviesCandidates.push(candidates);
-					searchMovie();
-					counter--;
-					if (counter == 0) loadingMoviesToast.hide();
-				});
-			counter++;
+		if (event.key === '/' && !searchModalOpen && !shortcutsModalOpen && !movieToRemove) {
+			event.preventDefault();
+			searchInputEl?.focus();
+			searchInputEl?.select();
+		} else if (
+			event.key.toLowerCase() === 'a' &&
+			!searchModalOpen &&
+			!shortcutsModalOpen &&
+			!movieToRemove
+		) {
+			event.preventDefault();
+			searchModalOpen = true;
 		}
 	}
 
-	async function searchMovie() {
-		if (busy || moviesCandidates.length === 0) return;
-		busy = true;
-		candidates = moviesCandidates.shift();
-		searchMovieModal.show();
-	}
-
-	$: searchQuery = convertCaseDiacritic(moviesString).replace(/\s+/g, ' '); // substitui qualquer sequência de whitespaces por apenas um espaço
-	$: searchQuerySimple = searchQuery.replace(/\d|\(|\)/g, '').trim(); // sem numeros nem parênteses
-	$: filteredMovies = data.movies.filter((movie) => {
-		return (
-			convertCaseDiacritic(movie.titulo).includes(searchQuery) || // procura pelo titulo
-			convertCaseDiacritic(movie.titulo).includes(searchQuerySimple) ||
-			convertCaseDiacritic(movie.tituloOriginal).includes(searchQuery) || //procura pelo titulo original
-			convertCaseDiacritic(movie.tituloOriginal).includes(searchQuerySimple)
-		);
-	});
+	let hasActiveFilters = $derived(Boolean(data.filters.q.trim()) || data.filters.status !== null);
 </script>
 
-<nav class="navbar navbar-expand-lg bg-body-tertiary">
-	<div class="container-fluid">
-		<a class="navbar-brand" href="/" data-sveltekit-reload>My Movie List</a>
-	</div>
-</nav>
-<div class="container-fluid">
-	<div class="row" style="align-items: center;">
-		<div class="col text-md-start text-center">Showing {filteredMovies.length} of {data.movies.length} movies.</div>
-		<div class="col-md-6">
-			<span id="searchFilterSpan" class="input-group">
-				<textarea id="searchFilterTA" class="form-control" placeholder="Movie's name" rows="1" data-bs-toggle="tooltip" data-bs-title="You can paste multiple lines, one for each movie" bind:value={moviesString} />
-				<button class="btn btn-primary" type="button" id="searchMoviesButton" on:click={searchMovies}>Search on IMDB</button>
-			</span>
-		</div>
-	</div>
-	<div class="row">
-		<div class="col table-responsive">
-			<table id="movieList" class="table align-middle">
-				<thead>
-					<tr>
-						<th>Capa</th>
-						<th class="sortable-ano">Ano</th>
-						<th class="sortable-titulo">Título</th>
-						<th class="sortable-classificacaoIndicativa" data-bs-toggle="tooltip" data-bs-title="Classificação Indicativa">⚠️</th>
-						<th class="sortable-avaliacaoIMDB" data-bs-toggle="tooltip" data-bs-title="IMDB rating"><img style="height: 1em;" src="/icons/imdb_favicon_desktop_32x32._CB1582158068_.png" alt="IMDB rating" /></th>
-						<th class="sortable-avaliacaoMetacritic" data-bs-toggle="tooltip" data-bs-title="Metacritic"><img style="height: 1em;" src="/icons/metacritic_favicon.ico" alt="metacritic rating" /></th>
-						<th class="sortable-avaliacaoTomatometer" data-bs-toggle="tooltip" data-bs-title="Tomatometer"><img style="height: 1em;" src="/icons/tomatometer-fresh.149b5e8adc3.svg" alt="Tomatometer" /></th>
-						<th class="sortable-avaliacaoTomatoAudience" data-bs-toggle="tooltip" data-bs-title="Tomato Audience"><img style="height: 1em;" src="/icons/aud_score-fresh.6c24d79faaf.svg" alt="Tomato Audience" /></th>
-						<th class="sortable-status" data-bs-toggle="tooltip" data-bs-title="Status">⭐</th>
-						<th class="sortable-status" data-bs-toggle="tooltip" data-bs-title="Delete">🚮</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each filteredMovies as movie (movie.id)}
-						<!-- https://learn.svelte.dev/tutorial/keyed-each-blocks -->
-						<tr class="without-border">
-							<td><img src={movie.urlCapa} alt={movie.titulo} class="avatar" /></td>
-							<td>{movie.ano}</td>
-							<td><span data-bs-toggle="tooltip" data-bs-title={movie.tituloOriginal}>{movie.titulo}</span></td>
-							<td>{movie.classificacaoIndicativa}</td>
-							<td> <a data-bs-toggle="tooltip" data-bs-title="Open on IMDB" href="https://www.imdb.com/title/{movie.id}/" target="blank"> {movie.avaliacaoIMDB}</a></td>
-							<td>{movie.avaliacaoMetacritic ?? '-'}</td>
-							<td>
-								{#if movie.urlRottenTomatoes}
-									<a data-bs-toggle="tooltip" data-bs-title="Open on Rotten" href={movie.urlRottenTomatoes} target="blank"> {movie.avaliacaoTomatometer}</a>
-								{:else}-{/if}
-							</td>
-							<td>{movie.avaliacaoTomatoAudience ?? '-'}</td>
-							<td>
-								<div class="btn-group dropstart">
-									<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-										{#if movie.status.id === 1}
-											<span data-bs-toggle="tooltip" data-bs-title="Assistir">▶️</span>
-										{:else if movie.status.id === 2}
-											<span data-bs-toggle="tooltip" data-bs-title="Baixar">📥</span>
-										{:else if movie.status.id === 3}
-											<span data-bs-toggle="tooltip" data-bs-title="Assistiria de novo">🔄</span>
-										{:else}
-											<span data-bs-toggle="tooltip" data-bs-title="Assistido">✔️</span>
-										{/if}
-									</button>
-									<ul class="dropdown-menu">
-										<!-- prettier-ignore -->
-										<form action="?/edit" method="post" use:enhance>
-											<input type="hidden" name="id" value={movie.id} />
-											<li><button class="dropdown-item" type="submit" name="status" value="1. To watch">1. To watch</button></li>
-											<li><button class="dropdown-item" type="submit" name="status" value="2. To download">2. To download</button></li>
-											<li><button class="dropdown-item" type="submit" name="status" value="3. Would watch again">3. Would watch again</button></li>
-											<li><button class="dropdown-item" type="submit" name="status" value="4. Watched">4. Watched</button></li>
-										</form>
-									</ul>
-								</div>
-							</td>
-							<td>
-								<form action="?/delete" method="post" use:enhance>
-									<button class="btn p-0" data-bs-toggle="tooltip" data-bs-title="Delete movie" onclick="return confirm('Are you sure you want to delete?');" type="submit" name="id" value={movie.id}>🗑️</button>
-								</form>
-							</td>
-						</tr>
-						<tr> <td colspan="9"> {movie.sinopse}</td> </tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</div>
-</div>
+<svelte:head>
+	<title>PedroMovieList — Minha Lista</title>
+</svelte:head>
 
-<!-- Toast -->
-<div class="toast-container position-fixed bottom-0 end-0 p-3">
-	<div id="loadingMoviesToast" class="toast text-bg-warning" role="alert" data-bs-config="&lcub; &quot;autohide&quot;: false &rcub;">
-		<div class="toast-body">Loading movie(s)...</div>
-	</div>
-</div>
+<svelte:window onkeydown={handleWindowKeydown} />
 
-<!-- to-do mudar esse modal para seu próprio componente e importá-lo aqui -->
-<!-- Modal -->
-<div class="modal fade" id="searchMovieModal" tabindex="-1">
-	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-		<div class="modal-content">
-			<div class="modal-body">
-				<h3>Movie(s) found(s) for {candidates.query}:</h3>
-				<ul class="list-group">
-					{#each candidates as candidate, index}
-						<a href="#top" class="list-group-item list-group-item-action d-flex align-items-center {candidate.alreadyExists ? 'disabled' : index === active ? 'active' : ''}" on:click={() => (active = index)}>
-							<img src={candidate.titlePosterImageModel?.url ?? ''} alt={candidate.titleNameText} class="avatar" />
-							<div>
-								<h5 class="mb-0">{candidate.titleNameText} | {candidate.titleReleaseText}</h5>
-								{#if candidate.topCredits}
-									<p class="mb-0">{candidate.topCredits}</p>
-								{/if}
-							</div>
-							<div class="ms-auto align-self-start">
-								{#if candidate.alreadyExists}
-									<span class="badge bg-primary rounded-pill">already added</span>
-								{:else}
-									<small> <a class="btn p-0" data-bs-toggle="tooltip" data-bs-title="Open on IMDB" href="https://www.imdb.com/title/{candidate.id}/" target="blank">👁️</a> </small>
-								{/if}
-							</div>
-						</a>
-					{/each}
-				</ul>
+<div class="min-h-screen bg-slate-950 text-slate-100">
+	<Header
+		user={data.user}
+		onOpenSearch={() => {
+			searchModalOpen = true;
+		}}
+		onOpenShortcuts={() => {
+			shortcutsModalOpen = true;
+		}}
+	/>
+
+	<main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+		{#if form && 'error' in form && form.error}
+			<div
+				class="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+				role="alert"
+			>
+				{form.error}
 			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-				<div class="btn-group dropup">
-					<!-- svelte-ignore a11y-accesskey -->
-					<button id="addMovieButton" class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" accesskey="a">Add film</button>
-					<ul class="dropdown-menu">
-						<!-- to-do em vez de chumbar os status, colocar um for-each com resultados trazidos da tabela Status do banco -->
-						<!-- prettier-ignore -->
-						<form action="?/add" method="post" use:enhance={() => { searchMovieModal.hide(); }} >
-							<input type="hidden" name="choosen" value={candidates[active]?.id} />
-							<li><button class="dropdown-item" type="submit" name="status" value="1. To watch">1. To watch</button></li>
-							<li><button class="dropdown-item" type="submit" name="status" value="2. To download">2. To download</button></li>
-							<li><button class="dropdown-item" type="submit" name="status" value="3. Would watch again">3. Would watch again</button></li>
-							<li><button class="dropdown-item" type="submit" name="status" value="4. Watched">4. Watched</button></li>
-						</form>
-					</ul>
+		{/if}
+
+		{#if data.confirmRemoveMovie}
+			<div
+				class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4"
+				role="alert"
+			>
+				<p class="text-sm text-red-100">
+					Confirmar remoção de <span class="font-semibold">{data.confirmRemoveMovie.title}</span>?
+				</p>
+				<div class="flex items-center gap-2">
+					<a
+						href={resolve(buildCurrentUrl({ confirmRemove: null }))}
+						class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+					>
+						Cancelar
+					</a>
+					<form method="post" action="?/removeMovie" use:enhance>
+						<input type="hidden" name="movieId" value={data.confirmRemoveMovie.id} />
+						<button
+							type="submit"
+							class="cursor-pointer rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
+						>
+							Remover
+						</button>
+					</form>
 				</div>
 			</div>
-		</div>
-	</div>
+		{/if}
+
+		<FilterBar
+			statuses={data.statuses}
+			statusCounts={data.statusCounts}
+			totalCount={data.totalCount}
+			filteredCount={data.filteredCount}
+			page={data.page}
+			pageSize={data.pageSize}
+			filters={data.filters}
+			bind:searchInputEl
+		/>
+
+		{#if data.movies.length === 0}
+			<div
+				class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-6 py-16 text-center"
+			>
+				{#if data.totalCount === 0}
+					<p class="text-base font-semibold text-white">Sua lista ainda está vazia</p>
+					<p class="mt-1 text-sm text-slate-400">
+						Adicione seu primeiro filme buscando no catálogo do TMDB.
+					</p>
+					<button
+						type="button"
+						onclick={() => {
+							searchModalOpen = true;
+						}}
+						class="mt-4 cursor-pointer rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
+					>
+						+ Adicionar filme
+					</button>
+				{:else if hasActiveFilters}
+					<p class="text-base font-semibold text-white">Nenhum filme encontrado</p>
+					<p class="mt-1 text-sm text-slate-400">
+						Tente ajustar o termo de busca ou o status selecionado.
+					</p>
+					<a
+						href={resolve('/')}
+						class="mt-4 inline-block rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-800"
+					>
+						Limpar filtros
+					</a>
+				{/if}
+			</div>
+		{:else}
+			<section
+				aria-label="Lista de filmes"
+				class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+			>
+				{#each data.movies as item (item.id)}
+					<MovieCard
+						movie={item}
+						statuses={data.statuses}
+						confirmRemoveUrl={buildCurrentUrl({ confirmRemove: item.id })}
+						onRequestRemove={(target: UserMovieItem) => {
+							movieToRemove = { id: target.id, title: target.title };
+						}}
+					/>
+				{/each}
+			</section>
+		{/if}
+
+		<Pagination page={data.page} totalPages={data.totalPages} filters={data.filters} />
+	</main>
+
+	<SearchModal
+		open={searchModalOpen}
+		statuses={data.statuses}
+		onClose={() => {
+			searchModalOpen = false;
+		}}
+	/>
+
+	<ShortcutsModal
+		open={shortcutsModalOpen}
+		onClose={() => {
+			shortcutsModalOpen = false;
+		}}
+	/>
+
+	<ConfirmDeleteModal
+		movie={movieToRemove}
+		onCancel={() => {
+			movieToRemove = null;
+		}}
+		onRemoved={() => {
+			movieToRemove = null;
+		}}
+	/>
 </div>
-
-<style>
-	.avatar {
-		/* width: 50px; */
-		height: 99px;
-		object-fit: cover;
-		margin-right: 10px;
-	}
-
-	.without-border * {
-		/* apply to this and all his descendant */
-		border-style: none;
-		padding-bottom: 0%;
-	}
-
-	.without-border + tr * {
-		/* apply to next sibling of him */
-		padding-top: 0%;
-	}
-</style>
