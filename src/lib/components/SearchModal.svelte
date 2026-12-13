@@ -1,18 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { tmdbPosterUrl } from '#lib/movie-format.ts';
+	import MovieCardBase from '#lib/components/MovieCardBase.svelte';
 	import type { StatusItem } from '#lib/statuses.ts';
-
-	interface SearchResultItem {
-		id: number;
-		title: string;
-		originalTitle: string;
-		year: number | null;
-		overview: string | null;
-		posterPath: string | null;
-		tmdbRating: number | null;
-		existingStatusId: number | null;
-	}
+	import type { SearchMovieItem } from '#lib/types.ts';
 
 	const BATCH_PLACEHOLDER = 'Matrix 1999\nCidade de Deus (2002)\nInterestelar';
 
@@ -34,11 +24,12 @@
 	let batchReviewing = $state(false);
 	let batchCompletedLines = $state<Record<number, boolean>>({});
 
-	let results = $state.raw<SearchResultItem[]>([]);
+	let results = $state.raw<SearchMovieItem[]>([]);
 	let loading = $state(false);
 	let searchError = $state<string | null>(null);
 	let hasSearched = $state(false);
 	let savingMovieId = $state<number | null>(null);
+	let activeSearchId = 0;
 
 	let parsedBatchLines = $derived(
 		batchText
@@ -50,8 +41,10 @@
 	let currentBatchQuery = $derived(batchLines[batchIndex] ?? '');
 
 	async function runTmdbSearch(query: string) {
+		const requestId = ++activeSearchId;
 		const trimmed = query.trim();
 		if (!trimmed) {
+			loading = false;
 			results = [];
 			hasSearched = false;
 			searchError = null;
@@ -65,7 +58,7 @@
 		try {
 			const response = await fetch(`/api/tmdb/search?q=${encodeURIComponent(trimmed)}`);
 			const payload = (await response.json()) as {
-				results?: SearchResultItem[];
+				results?: SearchMovieItem[];
 				error?: string;
 			};
 
@@ -73,12 +66,16 @@
 				throw new Error(payload.error || 'Erro ao buscar no TMDB.');
 			}
 
+			if (requestId !== activeSearchId) return;
 			results = payload.results ?? [];
 		} catch (err) {
+			if (requestId !== activeSearchId) return;
 			searchError = err instanceof Error ? err.message : 'Erro ao buscar no TMDB.';
 			results = [];
 		} finally {
-			loading = false;
+			if (requestId === activeSearchId) {
+				loading = false;
+			}
 		}
 	}
 
@@ -104,6 +101,8 @@
 	}
 
 	function switchMode(nextMode: 'single' | 'batch') {
+		activeSearchId++;
+		loading = false;
 		mode = nextMode;
 		results = [];
 		hasSearched = false;
@@ -139,7 +138,7 @@
 		></button>
 
 		<div
-			class="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+			class="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
 		>
 			<div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
 				<div class="flex items-center gap-3">
@@ -248,9 +247,12 @@
 								<button
 									type="button"
 									onclick={() => {
+										activeSearchId++;
+										loading = false;
 										batchReviewing = false;
 										results = [];
 										hasSearched = false;
+										searchError = null;
 									}}
 									class="cursor-pointer rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
 								>
@@ -297,7 +299,7 @@
 				{/if}
 			</div>
 
-			<div class="flex-1 overflow-y-auto p-5">
+			<div class="flex-1 overflow-y-auto bg-slate-950/70 p-5">
 				{#if searchError}
 					<div
 						class="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
@@ -320,71 +322,21 @@
 						Nenhum resultado encontrado para essa busca.
 					</div>
 				{:else}
-					<div class="space-y-3">
+					<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
 						{#each results as item (item.id)}
-							{@const poster = tmdbPosterUrl(item.posterPath, 'w185')}
-							{@const showOriginal =
-								item.originalTitle.trim().toLowerCase() !== item.title.trim().toLowerCase()}
-							<div
-								class="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 sm:flex-row"
-							>
-								<div class="w-16 shrink-0">
-									{#if poster}
-										<img
-											src={poster}
-											alt={`Pôster de ${item.title}`}
-											loading="lazy"
-											decoding="async"
-											class="aspect-2/3 w-full rounded-lg bg-slate-800 object-cover"
-										/>
-									{:else}
-										<div
-											class="flex aspect-2/3 w-full items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-[10px] text-slate-500"
+							<MovieCardBase movie={item} headingTag="h3" footerAlign="start">
+								{#snippet headerBadge()}
+									{#if item.existingStatusId !== null}
+										<span
+											class="shrink-0 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300"
 										>
-											Sem capa
-										</div>
+											✓ Já na lista
+										</span>
 									{/if}
-								</div>
+								{/snippet}
 
-								<div class="min-w-0 flex-1 space-y-2">
-									<div class="flex flex-wrap items-start justify-between gap-2">
-										<div>
-											<h3 class="text-sm font-bold text-white">
-												{item.title}
-												{#if item.year}
-													<span class="font-normal text-slate-400">({item.year})</span>
-												{/if}
-											</h3>
-											{#if showOriginal}
-												<p class="text-xs text-slate-400">{item.originalTitle}</p>
-											{/if}
-										</div>
-
-										<div class="flex items-center gap-2">
-											{#if item.tmdbRating !== null}
-												<span
-													class="rounded-md bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-300"
-												>
-													TMDB {item.tmdbRating.toFixed(1)}
-												</span>
-											{/if}
-											{#if item.existingStatusId !== null}
-												<span
-													class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300"
-												>
-													✓ Já na lista
-												</span>
-											{/if}
-										</div>
-									</div>
-
-									{#if item.overview}
-										<p class="text-xs leading-relaxed text-slate-300">
-											{item.overview}
-										</p>
-									{/if}
-
-									<div class="flex flex-wrap gap-1.5 pt-1">
+								{#snippet statusControl()}
+									<div class="flex flex-wrap gap-1.5">
 										{#each statuses as st (st.id)}
 											{@const isCurrent = item.existingStatusId === st.id}
 											<form
@@ -413,7 +365,7 @@
 														'inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50',
 														isCurrent
 															? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
-															: 'border-slate-700 bg-slate-900 text-slate-200 hover:border-amber-400/60 hover:bg-amber-500/15 hover:text-amber-200'
+															: 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-400/60 hover:bg-amber-500/15 hover:text-amber-200'
 													]}
 												>
 													<span aria-hidden="true">{st.emoji}</span>
@@ -422,8 +374,8 @@
 											</form>
 										{/each}
 									</div>
-								</div>
-							</div>
+								{/snippet}
+							</MovieCardBase>
 						{/each}
 					</div>
 				{/if}

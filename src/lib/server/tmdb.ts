@@ -8,6 +8,9 @@ import type { WatchProviderItem, WatchProvidersData } from '../types.ts';
 
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const MAX_RETRIES = 4;
+const GENRE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+let genreCache: { map: Map<number, string>; fetchedAt: number } | null = null;
 
 export interface TmdbSearchResult {
 	id: number;
@@ -17,6 +20,7 @@ export interface TmdbSearchResult {
 	overview: string | null;
 	posterPath: string | null;
 	tmdbRating: number | null;
+	genreIds: number[];
 }
 
 export interface TmdbMovieDetails {
@@ -43,6 +47,11 @@ interface TmdbRawMovieItem {
 	poster_path?: string | null;
 	vote_average?: number;
 	vote_count?: number;
+	genre_ids?: number[];
+}
+
+interface TmdbGenresResponse {
+	genres?: Array<{ id: number; name: string }>;
 }
 
 interface TmdbSearchResponse {
@@ -252,7 +261,10 @@ export function createTmdbClient(apiKey: string) {
 			year: parseYearFromReleaseDate(item.release_date),
 			overview: item.overview?.trim() || null,
 			posterPath: item.poster_path ?? null,
-			tmdbRating: roundTmdbRating(item.vote_average, item.vote_count)
+			tmdbRating: roundTmdbRating(item.vote_average, item.vote_count),
+			genreIds: Array.isArray(item.genre_ids)
+				? item.genre_ids.filter((id): id is number => typeof id === 'number')
+				: []
 		}));
 	}
 
@@ -316,9 +328,33 @@ export function createTmdbClient(apiKey: string) {
 		};
 	}
 
+	async function getGenreMap(): Promise<Map<number, string>> {
+		if (genreCache && Date.now() - genreCache.fetchedAt < GENRE_CACHE_TTL_MS) {
+			return genreCache.map;
+		}
+
+		try {
+			const data = await request<TmdbGenresResponse>('/genre/movie/list', {
+				language: 'pt-BR'
+			});
+			const map = new Map<number, string>();
+			for (const entry of data.genres ?? []) {
+				const name = entry.name?.trim();
+				if (typeof entry.id === 'number' && name) {
+					map.set(entry.id, name);
+				}
+			}
+			genreCache = { map, fetchedAt: Date.now() };
+			return map;
+		} catch {
+			return genreCache?.map ?? new Map<number, string>();
+		}
+	}
+
 	return {
 		searchMovies,
 		getMovieDetails,
-		getWatchProviders
+		getWatchProviders,
+		getGenreMap
 	};
 }

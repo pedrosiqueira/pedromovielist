@@ -6,7 +6,7 @@ export interface UserSummary {
 	image: string | null;
 }
 
-export interface UserMovieItem {
+export interface MovieDisplayItem {
 	id: number;
 	imdbId: string | null;
 	title: string;
@@ -21,12 +21,19 @@ export interface UserMovieItem {
 	imdbRating: number | null;
 	metascore: number | null;
 	tomatometer: number | null;
+}
+
+export interface UserMovieItem extends MovieDisplayItem {
 	ratingsUpdatedAt: string;
 	statusId: number;
 	statusName: string;
 	statusEmoji: string;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface SearchMovieItem extends MovieDisplayItem {
+	existingStatusId: number | null;
 }
 
 export interface MovieListFilters {

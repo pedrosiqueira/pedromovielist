@@ -36,7 +36,8 @@ function parseTomatometer(ratings: OmdbApiResponse['Ratings']): number | null {
 
 export async function fetchOmdbRatings(
 	imdbId: string | null | undefined,
-	apiKey: string | undefined
+	apiKey: string | undefined,
+	timeoutMs = 8_000
 ): Promise<OmdbRatings | null> {
 	if (!imdbId || !apiKey) return null;
 
@@ -46,7 +47,7 @@ export async function fetchOmdbRatings(
 
 	try {
 		const response = await fetch(url, {
-			signal: AbortSignal.timeout(8_000)
+			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (!response.ok) {
 			console.warn(`OMDb HTTP ${response.status} for ${imdbId}`);
