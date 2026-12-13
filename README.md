@@ -10,9 +10,9 @@ Aplicação web pessoal para gerenciar listas privadas de filmes com notas do **
 
 - **Acesso privado por usuário**: autenticação exclusiva com Google OAuth via **Better Auth** (cada usuário gerencia sua própria lista).
 - **Status personalizados**:
-  - `🍿 Para assistir`
-  - `⬇️ Para baixar`
-  - `🔁 Assistiria de novo`
+  - `🍿 Por assistir`
+  - `⬇️ Por obter`
+  - `🔁 Assistiria novamente`
   - `✅ Assistido`
 - **Busca e adição via TMDB**: modal de pesquisa no TMDB que já indica se o filme está na lista e qual é o seu status atual.
 - **Cache local e atualização sob demanda**: metadados e notas ficam armazenados no banco (`movie`) e podem ser atualizados a qualquer momento por filme (`refreshMovie`).
@@ -169,3 +169,7 @@ No cliente OAuth Web do Google Cloud Console, cadastre as **URIs de redirecionam
    - Além de `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`, configure `ORIGIN`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TMDB_API_KEY` e _(opcional)_ `OMDB_API_KEY`.
 3. **Publicação**:
    - Pushes na branch `main` disparam deploy automático na Vercel (ou execute `vercel deploy --prod`).
+
+## #todo
+
+- ler os filmes que estão nos hds, e atualizar minha lista (mostrar antes o que vai atualizar)

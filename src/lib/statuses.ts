@@ -9,9 +9,9 @@ export interface StatusItem {
 }
 
 export const DEFAULT_STATUSES: readonly StatusItem[] = [
-	{ id: 1, name: 'Para assistir', emoji: '🍿' },
-	{ id: 2, name: 'Para baixar', emoji: '⬇️' },
-	{ id: 3, name: 'Assistiria de novo', emoji: '🔁' },
+	{ id: 1, name: 'Por assistir', emoji: '🍿' },
+	{ id: 2, name: 'Por obter', emoji: '⬇️' },
+	{ id: 3, name: 'Assistiria novamente', emoji: '🔁' },
 	{ id: 4, name: 'Assistido', emoji: '✅' }
 ];
 
