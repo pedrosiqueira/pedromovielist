@@ -23,7 +23,8 @@
 		"auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
 		"sync": "node scripts/sync-movies.ts",
 		"sync:plan": "node scripts/sync-movies.ts plan",
-		"sync:apply": "node scripts/sync-movies.ts apply"
+		"sync:apply": "node scripts/sync-movies.ts apply",
+		"rename": "node scripts/rename-movies.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

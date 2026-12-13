@@ -156,38 +156,6 @@ No cliente OAuth Web do Google Cloud Console, cadastre as **URIs de redirecionam
 | `pnpm db:migrate`  | `drizzle-kit migrate`                                                                           | Executa migrações pendentes                       |
 | `pnpm db:studio`   | `drizzle-kit studio`                                                                            | Abre o Drizzle Studio                             |
 | `pnpm auth:schema` | `auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes` | Regenera `auth.schema.ts` pelo CLI do Better Auth |
-| `pnpm sync:plan`   | `node scripts/sync-movies.ts plan`                                                              | Gera um TSV de diferenças entre pastas e o site   |
-| `pnpm sync:apply`  | `node scripts/sync-movies.ts apply`                                                             | Aplica um plano TSV revisado no banco             |
-
----
-
-## Sincronização com pastas locais (`plan` / `apply`)
-
-O script `scripts/sync-movies.ts` compara pastas locais de filmes com a sua lista no banco (produção Turso por padrão via `vercel env pull`, ou banco local com `--local`) e gera um `.tsv` revisável antes de qualquer alteração.
-
-1. **Gerar o plano (`plan`)**:
-
-   ```sh
-   pnpm sync:plan "E:/" "D:/Films" --out=sync-plan.tsv
-   ```
-
-   - O scanner é recursivo com poda inteligente: entra em pastas de status/coleção (`por ver`, `veria de novo`, `vistos`, `família`), identifica pastas de filme (`YYYY; Título Original; Título PT`) ou pastas soltas com arquivo de vídeo e **para** de descer (ignorando subpastas como `Subs`, `Subtitles`, `Legenda`, `CRÉDITOS`, `Other`, `screenshots`, etc.).
-   - Séries/animes (ex.: `Season 01`, múltiplos episódios) e pastas sem vídeo são marcados como `NAO_FILME` (`IGNORAR`) ou omitidos.
-   - Opções úteis: `--status=<1|2|3|4>`, `--no-recursive`, `--no-check-missing`, `--local`, `--user=<email-ou-id>`.
-
-2. **Revisar o TSV e simular (`--dry-run`)**:
-
-   Ajuste a coluna `acao` (`ADICIONAR`, `ATUALIZAR_STATUS`, `REMOVER`, `MANTER_SITE`, `IGNORAR`) e `status_proposto_id` (`1`, `2`, `3`, `4`) conforme desejar e simule antes de gravar:
-
-   ```sh
-   pnpm sync:apply sync-plan.tsv --dry-run
-   ```
-
-3. **Aplicar (`apply`)**:
-
-   ```sh
-   pnpm sync:apply sync-plan.tsv
-   ```
 
 ---
 

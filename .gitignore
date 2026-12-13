@@ -31,3 +31,7 @@ vite.config.ts.timestamp-*
 
 # Sync plans
 sync-*.tsv
+
+# Rename plans & logs
+rename-*.tsv
+rename-movies.log

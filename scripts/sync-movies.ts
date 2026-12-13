@@ -1,3 +1,32 @@
+/**
+ * Sincroniza pastas locais de filmes com a lista de filmes no banco (Turso/Vercel ou SQLite local).
+ *
+ * Como usar:
+ *   # 1. Gerar um plano TSV comparando as pastas locais com o banco (padrão: produção)
+ *   pnpm sync:plan "E:/" "D:/Films" --out=sync-plan.tsv
+ *
+ *   # 2. Revisar sync-plan.tsv e simular a aplicação sem gravar no banco
+ *   pnpm sync:apply sync-plan.tsv --dry-run
+ *
+ *   # 3. Aplicar o plano revisado no banco
+ *   pnpm sync:apply sync-plan.tsv
+ *
+ *   # Ou rodar diretamente com node
+ *   node scripts/sync-movies.ts plan "E:/" --local
+ *
+ * Opções úteis:
+ *   --out=<arquivo.tsv>     Arquivo TSV de saída do plan (padrão: sync-plan.tsv)
+ *   --status=<1|2|3|4>      Força o status das pastas escaneadas
+ *   --no-recursive          Escaneia apenas 1 nível dentro da(s) pasta(s) informada(s)
+ *   --no-check-missing      Não lista filmes SO_NO_SITE ausentes das pastas
+ *   --prod / --local        Alvo do banco (padrão: --prod via Turso/Vercel; --local usa .env)
+ *   --user=<email-ou-id>    Usuário alvo (auto-detectado se apenas 1 usuário tiver filmes)
+ *   --dry-run               Simula o apply sem gravar alterações no banco
+ *
+ * Status:
+ *   1 = Por assistir | 2 = Por obter | 3 = Assistiria novamente | 4 = Assistido
+ */
+
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
