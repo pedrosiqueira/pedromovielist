@@ -68,10 +68,6 @@ interface TmdbDetailsResponse extends TmdbRawMovieItem {
 	};
 }
 
-interface TmdbFindResponse {
-	movie_results?: TmdbRawMovieItem[];
-}
-
 interface TmdbRawProvider {
 	provider_id: number;
 	provider_name?: string;
@@ -306,19 +302,6 @@ export function createTmdbClient(apiKey: string) {
 		};
 	}
 
-	async function findMovieByImdbId(imdbId: string): Promise<{ id: number } | null> {
-		const trimmed = imdbId.trim();
-		if (!trimmed) return null;
-
-		const data = await request<TmdbFindResponse>(`/find/${encodeURIComponent(trimmed)}`, {
-			external_source: 'imdb_id',
-			language: 'pt-BR'
-		});
-
-		const first = data.movie_results?.[0];
-		return first ? { id: first.id } : null;
-	}
-
 	async function getWatchProviders(tmdbId: number, region = 'BR'): Promise<WatchProvidersData> {
 		const data = await request<TmdbWatchProvidersResponse>(`/movie/${tmdbId}/watch/providers`);
 		const regionData = data.results?.[region];
@@ -336,7 +319,6 @@ export function createTmdbClient(apiKey: string) {
 	return {
 		searchMovies,
 		getMovieDetails,
-		findMovieByImdbId,
 		getWatchProviders
 	};
 }

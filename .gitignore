@@ -28,6 +28,3 @@ vite.config.ts.timestamp-*
 *.db-journal
 *.db-shm
 *.db-wal
-
-# Migration report
-import-failures.json
