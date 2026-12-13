@@ -607,7 +607,7 @@ async function runPlan(args: ParsedCliArgs): Promise<void> {
 		const diffRows: PlanRow[] = [];
 
 		let skippedSyncedCount = 0;
-		let skippedFamiliaCount = 0;
+		let skippedNoStatusCount = 0;
 		let skippedPorObterCount = 0;
 		let skippedAssistidoCount = 0;
 		let skippedUncoveredStatusCount = 0;
@@ -708,7 +708,7 @@ async function runPlan(args: ParsedCliArgs): Promise<void> {
 
 			const folder = folders[0];
 			if (folder.statusId === null) {
-				skippedFamiliaCount++;
+				skippedNoStatusCount++;
 				continue;
 			}
 
@@ -890,7 +890,7 @@ async function runPlan(args: ParsedCliArgs): Promise<void> {
 		console.log(`Plano salvo em: ${path.resolve(args.outPath)} (${diffRows.length} linhas)`);
 		console.log(`Resumo diferenças: ${JSON.stringify(Object.fromEntries(countsByType.entries()))}`);
 		console.log(
-			`Consistentes (omitidos): sincronizados=${skippedSyncedCount}, familia=${skippedFamiliaCount}, por_obter=${skippedPorObterCount}, assistido=${skippedAssistidoCount}${skippedUncoveredStatusCount > 0 ? `, fora_do_escopo=${skippedUncoveredStatusCount}` : ''}`
+			`Consistentes (omitidos): sincronizados=${skippedSyncedCount}, sem_status=${skippedNoStatusCount}, por_obter=${skippedPorObterCount}, assistido=${skippedAssistidoCount}${skippedUncoveredStatusCount > 0 ? `, fora_do_escopo=${skippedUncoveredStatusCount}` : ''}`
 		);
 
 		if (transitionCounts.size > 0) {

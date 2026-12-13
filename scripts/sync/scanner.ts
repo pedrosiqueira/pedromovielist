@@ -105,7 +105,7 @@ const IGNORED_DIR_NAMES = new Set([
 	'trailers'
 ]);
 
-const STATUS_FOLDER_MAP = new Map<string, StatusId | 'category'>([
+const STATUS_FOLDER_MAP = new Map<string, StatusId>([
 	['por ver', 1],
 	['por assistir', 1],
 	['para assistir', 1],
@@ -124,7 +124,7 @@ const STATUS_FOLDER_MAP = new Map<string, StatusId | 'category'>([
 	['assistido', 4],
 	['assistidos', 4],
 	['watched', 4],
-	['familia', 'category']
+	['familia', 3]
 ]);
 
 const EPISODE_FILE_PATTERN =
@@ -380,9 +380,6 @@ export function scanMoviePaths(inputPaths: string[], options: ScanOptions = {}):
 			if (mappedEntry !== undefined || depth === 0) {
 				nextLabel = dirPath;
 			}
-		} else if (mappedEntry === 'category') {
-			nextStatus = null;
-			nextLabel = dirPath;
 		} else if (mappedEntry !== undefined) {
 			nextStatus = mappedEntry;
 			nextLabel = dirPath;
