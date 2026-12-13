@@ -1,5 +1,7 @@
 import {
 	ORIGIN,
+	VERCEL_PROJECT_PRODUCTION_URL,
+	VERCEL_URL,
 	BETTER_AUTH_SECRET,
 	GOOGLE_CLIENT_ID,
 	GOOGLE_CLIENT_SECRET
@@ -11,8 +13,13 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 
+const baseURL =
+	ORIGIN ||
+	(VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : undefined) ||
+	(VERCEL_URL ? `https://${VERCEL_URL}` : undefined);
+
 export const auth = betterAuth({
-	baseURL: ORIGIN,
+	baseURL,
 	secret: BETTER_AUTH_SECRET,
 	database: drizzleAdapter(db, { provider: 'sqlite' }),
 	socialProviders: {
